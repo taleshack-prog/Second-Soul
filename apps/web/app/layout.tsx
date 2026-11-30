@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import { Fraunces, Inter } from "next/font/google";
+import { Analytics } from "@vercel/analytics/next";
 import "./globals.css";
 import { SITE_URL } from "@/lib/seo";
 import PwaRegister from "@/components/PwaRegister";
@@ -98,6 +99,8 @@ export default function RootLayout({
         {children}
         <PwaRegister />
         <InstallPrompt />
+        {/* Web Analytics da Vercel: visitas por página e origem, sem cookies. */}
+        <Analytics />
       </body>
     </html>
   );
