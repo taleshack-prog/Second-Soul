@@ -291,6 +291,56 @@ export async function transcribeVoice(blob: Blob): Promise<string> {
   return (await res.json()).text ?? "";
 }
 
+/* ---------------- voz do gêmeo (ElevenLabs) ---------------- */
+
+/** A essência tem voz própria (clonada)? Público — a conversa consulta. */
+export async function voiceStatus(jobId: string): Promise<boolean> {
+  try {
+    const res = await fetch(`${API}/api/v1/twin/voice/${jobId}/status`);
+    if (!res.ok) return false;
+    return Boolean((await res.json()).has_voice);
+  } catch {
+    return false;
+  }
+}
+
+/** Texto -> áudio na voz clonada do dono. Devolve o MP3 como Blob. */
+export async function speakCloned(jobId: string, text: string): Promise<Blob> {
+  const res = await fetch(`${API}/api/v1/twin/speak`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ job_id: jobId, text }),
+  });
+  if (!res.ok) await fail(res, "Não consegui falar na voz da essência.");
+  return res.blob();
+}
+
+/** O dono envia amostras da própria voz; criamos a voz clonada. */
+export async function cloneVoice(
+  jobId: string,
+  clips: Blob[],
+  consent: boolean
+): Promise<void> {
+  const form = new FormData();
+  form.append("consent", consent ? "true" : "false");
+  clips.forEach((b, i) => form.append("files", b, `voz-${i}.webm`));
+  const res = await fetch(`${API}/api/v1/twin/voice/${jobId}/clone`, {
+    method: "POST",
+    headers: authHeaders(),
+    body: form,
+  });
+  if (!res.ok) await fail(res, "Não foi possível clonar a voz.");
+}
+
+/** Remove a voz clonada da essência (só o dono). */
+export async function voiceDelete(jobId: string): Promise<void> {
+  const res = await fetch(`${API}/api/v1/twin/voice/${jobId}`, {
+    method: "DELETE",
+    headers: authHeaders(),
+  });
+  if (!res.ok) await fail(res, "Não foi possível remover a voz.");
+}
+
 export type TwinReady = {
   status: "missing" | "building" | "ready" | "error";
   backend?: string;

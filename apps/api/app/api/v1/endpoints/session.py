@@ -152,6 +152,19 @@ async def delete_session(job_id: str, confirm: str = ""):
     d = sessions.session_dir(job_id)
     if not d.is_dir():
         raise HTTPException(404, "Essência não encontrada.")
+
+    # LGPD: remove também a voz clonada no provedor, para não deixar dado
+    # biométrico órfão fora do nosso volume. Best-effort — não trava o apagar.
+    vf = d / "voice.json"
+    if vf.exists():
+        try:
+            from app.core.voice import delete_voice
+            vid = json.loads(vf.read_text(encoding="utf-8")).get("voice_id")
+            if vid:
+                await delete_voice(vid)
+        except Exception:
+            pass
+
     shutil.rmtree(d, ignore_errors=True)
     return {"deleted": True, "job_id": job_id}
 

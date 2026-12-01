@@ -17,6 +17,8 @@ import {
   twinReady,
   twinTalk,
   transcribeVoice,
+  voiceStatus,
+  speakCloned,
   type Piece,
   type TwinReady,
 } from "@/lib/api";
@@ -111,6 +113,8 @@ function Conversa({ jobId, name }: { jobId: string; name: string }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [speak, setSpeak] = useState(false); // ouvir as respostas em voz
+  const [hasVoice, setHasVoice] = useState(false); // essência tem voz clonada?
+  const audioRef = useRef<HTMLAudioElement | null>(null);
   const endRef = useRef<HTMLDivElement>(null);
 
   // gravação de voz
@@ -135,16 +139,54 @@ function Conversa({ jobId, name }: { jobId: string; name: string }) {
     };
   }, [jobId]);
 
+  // a essência tem voz própria? decide se falamos na voz clonada ou na do navegador
+  useEffect(() => {
+    let alive = true;
+    voiceStatus(jobId).then((v) => {
+      if (alive) setHasVoice(v);
+    });
+    return () => {
+      alive = false;
+    };
+  }, [jobId]);
+
   useEffect(() => {
     endRef.current?.scrollIntoView({ behavior: "smooth" });
   }, [msgs, busy]);
 
-  // fala a última resposta do gêmeo quando "ouvir" está ligado
-  function speakText(text: string) {
+  // interrompe qualquer fala em curso (voz clonada ou do navegador)
+  function stopAudio() {
+    try {
+      window.speechSynthesis?.cancel();
+    } catch {
+      /* ignore */
+    }
+    if (audioRef.current) {
+      audioRef.current.pause();
+      audioRef.current = null;
+    }
+  }
+
+  // fala a última resposta do gêmeo quando "ouvir" está ligado.
+  // Se a essência tem voz própria (clonada), fala NELA; senão, usa a voz do navegador.
+  async function speakText(text: string) {
+    stopAudio();
+    if (hasVoice) {
+      try {
+        const blob = await speakCloned(jobId, text);
+        const url = URL.createObjectURL(blob);
+        const audio = new Audio(url);
+        audioRef.current = audio;
+        audio.onended = () => URL.revokeObjectURL(url);
+        await audio.play();
+        return;
+      } catch {
+        /* a voz clonada falhou: cai para a voz do navegador */
+      }
+    }
     try {
       const synth = window.speechSynthesis;
       if (!synth) return;
-      synth.cancel();
       const u = new SpeechSynthesisUtterance(text);
       u.lang = "pt-BR";
       const vs = synth.getVoices().filter((v) => v.lang?.toLowerCase().startsWith("pt"));
@@ -235,13 +277,13 @@ function Conversa({ jobId, name }: { jobId: string; name: string }) {
         </p>
         <button
           onClick={() => {
+            if (speak) stopAudio();
             setSpeak((s) => !s);
-            if (speak) window.speechSynthesis?.cancel();
           }}
           className={`flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs transition ${
             speak ? "border-soul text-soul" : "border-line text-muted hover:text-ink"
           }`}
-          title="Ouvir as respostas em voz"
+          title={hasVoice ? "Ouvir na voz da pessoa" : "Ouvir as respostas em voz"}
         >
           <SpeakerIcon on={speak} /> {speak ? "Voz ligada" : "Ouvir"}
         </button>

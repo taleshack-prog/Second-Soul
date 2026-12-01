@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import VoiceCapture from "@/components/VoiceCapture";
 import {
   fetchStages,
   startImport,
@@ -952,6 +953,12 @@ function StepDone({
             </button>
           </div>
         </>
+      )}
+
+      {jobId && (
+        <div className="mt-8">
+          <VoiceCapture jobId={jobId} />
+        </div>
       )}
     </div>
   );

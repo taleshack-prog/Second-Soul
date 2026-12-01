@@ -42,6 +42,10 @@ class Settings(BaseSettings):
     # Default seguro atual: gpt-oss-120b (open-weight, produção). Troque via .env.
     GROQ_MODEL: str = "openai/gpt-oss-120b"
     ELEVENLABS_API_KEY: str = ""
+    # Modelo de síntese. multilingual_v2 = qualidade (pt-BR); turbo_v2_5 = mais
+    # barato e rápido para conversa. Troque via ambiente conforme o custo.
+    ELEVENLABS_MODEL: str = "eleven_multilingual_v2"
+    ELEVENLABS_BASE_URL: str = "https://api.elevenlabs.io"
     OPENAI_API_KEY: str = ""
 
     # Blockchain
