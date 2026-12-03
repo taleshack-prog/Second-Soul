@@ -58,9 +58,9 @@ async def tts(voice_id: str, text: str) -> bytes:
         "text": text,
         "model_id": settings.ELEVENLABS_MODEL,
         "voice_settings": {
-            "stability": 0.5,
-            "similarity_boost": 0.8,
-            "style": 0.0,
+            "stability": settings.ELEVENLABS_STABILITY,
+            "similarity_boost": settings.ELEVENLABS_SIMILARITY,
+            "style": settings.ELEVENLABS_STYLE,
             "use_speaker_boost": True,
         },
     }

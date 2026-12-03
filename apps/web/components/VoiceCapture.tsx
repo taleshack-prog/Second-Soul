@@ -3,13 +3,18 @@
 import { useEffect, useRef, useState } from "react";
 import { voiceStatus, cloneVoice, voiceDelete } from "@/lib/api";
 
-// Captura a voz do dono (~1 min) e cria a voz clonada do gêmeo.
+// Captura a voz do dono e cria a voz clonada do gêmeo.
 // Fica no fim do wizard: a essência já está pronta, agora ela ganha voz.
+// Qualidade do clone depende MUITO da amostra: curta/ruidosa sai genérica
+// (às vezes até troca o gênero). Por isso pedimos ~1 min limpo e natural.
+const MIN_SEC = 40; // mínimo para liberar a criação; o ideal é 60-120s
+
 export default function VoiceCapture({ jobId }: { jobId: string }) {
   const [ready, setReady] = useState<boolean | null>(null); // já tem voz?
   const [recording, setRecording] = useState(false);
   const [clips, setClips] = useState<Blob[]>([]);
-  const [seconds, setSeconds] = useState(0);
+  const [seconds, setSeconds] = useState(0); // contador do trecho atual
+  const [totalSec, setTotalSec] = useState(0); // soma de tudo que foi gravado
   const [consent, setConsent] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -34,12 +39,19 @@ export default function VoiceCapture({ jobId }: { jobId: string }) {
       };
       rec.onstop = () => {
         stream.getTracks().forEach((t) => t.stop());
+        const dur = (Date.now() - startedRef.current) / 1000;
         const blob = new Blob(chunksRef.current, { type: "audio/webm" });
-        if (blob.size > 0) setClips((c) => [...c, blob]);
+        // descarta trechos muito curtos: quase sempre silêncio/ruído que
+        // estraga o clone (foi o que gerou a "voz genérica/trocada").
+        if (blob.size > 0 && dur >= 2) {
+          setClips((c) => [...c, blob]);
+          setTotalSec((s) => s + dur);
+        }
       };
       recRef.current = rec;
       rec.start();
       startedRef.current = Date.now();
+      setSeconds(0);
       setRecording(true);
       tickRef.current = setInterval(() => {
         setSeconds(Math.round((Date.now() - startedRef.current) / 1000));
@@ -55,15 +67,20 @@ export default function VoiceCapture({ jobId }: { jobId: string }) {
     if (tickRef.current) clearInterval(tickRef.current);
   }
 
+  function resetClips() {
+    setClips([]);
+    setTotalSec(0);
+    setSeconds(0);
+  }
+
   async function criar() {
-    if (!consent || clips.length === 0 || busy) return;
+    if (!consent || totalSec < MIN_SEC || busy) return;
     setBusy(true);
     setError(null);
     try {
       await cloneVoice(jobId, clips, consent);
       setReady(true);
-      setClips([]);
-      setSeconds(0);
+      resetClips();
     } catch (e) {
       setError(e instanceof Error ? e.message : "Não foi possível criar a voz.");
     } finally {
@@ -77,6 +94,7 @@ export default function VoiceCapture({ jobId }: { jobId: string }) {
     try {
       await voiceDelete(jobId);
       setReady(false);
+      resetClips();
     } catch (e) {
       setError(e instanceof Error ? e.message : "Não foi possível remover a voz.");
     } finally {
@@ -85,6 +103,7 @@ export default function VoiceCapture({ jobId }: { jobId: string }) {
   }
 
   const recorded = clips.length;
+  const enough = totalSec >= MIN_SEC;
 
   return (
     <div className="rounded-2xl border border-line bg-surface p-6">
@@ -98,7 +117,10 @@ export default function VoiceCapture({ jobId }: { jobId: string }) {
           </p>
           <div className="mt-4 flex gap-3">
             <button
-              onClick={() => setReady(false)}
+              onClick={() => {
+                setReady(false);
+                resetClips();
+              }}
               disabled={busy}
               className="rounded-full border border-line px-4 py-2 text-sm text-ink transition hover:border-soul disabled:opacity-50"
             >
@@ -116,9 +138,10 @@ export default function VoiceCapture({ jobId }: { jobId: string }) {
       ) : (
         <div className="mt-2">
           <p className="text-sm text-muted">
-            Grave cerca de <b className="text-ink">um minuto</b> da sua fala, num lugar silencioso.
-            Fale no seu ritmo — conte uma lembrança, ou leia algo que goste. Quanto mais natural,
-            melhor a voz fica.
+            Grave de <b className="text-ink">1 a 2 minutos</b> num lugar silencioso. Fale{" "}
+            <b className="text-ink">naturalmente</b>, como numa conversa — conte uma lembrança. Não
+            leia de forma dura ou pausada, senão a voz sai pausada. Quanto mais natural e mais longa
+            a amostra, melhor o seu sotaque e o seu jeito ficam.
           </p>
 
           <div className="mt-4 flex flex-wrap items-center gap-3">
@@ -140,9 +163,10 @@ export default function VoiceCapture({ jobId }: { jobId: string }) {
                 Parar · {seconds}s
               </button>
             )}
-            {recorded > 0 && !recording && (
+            {totalSec > 0 && !recording && (
               <span className="text-xs text-muted">
-                {recorded} {recorded === 1 ? "trecho gravado" : "trechos gravados"}
+                {Math.round(totalSec)}s gravados
+                {!enough && <span className="text-soul"> · grave mais um pouco (ideal: 1 min+)</span>}
               </span>
             )}
           </div>
@@ -162,7 +186,7 @@ export default function VoiceCapture({ jobId }: { jobId: string }) {
 
           <button
             onClick={criar}
-            disabled={!consent || recorded === 0 || busy || recording}
+            disabled={!consent || !enough || busy || recording}
             className="mt-5 w-full rounded-xl bg-soul py-3 text-sm font-medium text-[#241703] transition hover:brightness-110 disabled:opacity-40"
           >
             {busy ? "Criando a sua voz…" : "Criar minha voz"}
