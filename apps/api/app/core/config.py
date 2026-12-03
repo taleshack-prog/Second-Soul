@@ -46,11 +46,11 @@ class Settings(BaseSettings):
     # barato e rápido para conversa. Troque via ambiente conforme o custo.
     ELEVENLABS_MODEL: str = "eleven_multilingual_v2"
     ELEVENLABS_BASE_URL: str = "https://api.elevenlabs.io"
-    # Parâmetros de síntese. stability baixo = fala mais natural e com o sotaque
-    # original (alto "lava" o sotaque e deixa pausado). similarity alto = gruda na
-    # amostra do dono. Ajustáveis por ambiente sem redeploy de código.
-    ELEVENLABS_STABILITY: float = 0.3
-    ELEVENLABS_SIMILARITY: float = 0.9
+    # Parâmetros de síntese. stability ~0.5 = consistente entre uma fala e outra
+    # (baixo demais fica instável: uma hora sai perfeito, outra desliza o sotaque).
+    # similarity 0.8 gruda na amostra sem artefato. Ajustáveis por ambiente.
+    ELEVENLABS_STABILITY: float = 0.5
+    ELEVENLABS_SIMILARITY: float = 0.8
     ELEVENLABS_STYLE: float = 0.0
     OPENAI_API_KEY: str = ""
 
