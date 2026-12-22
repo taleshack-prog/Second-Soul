@@ -1,3 +1,5 @@
+import { registrarEntrada } from "./origem";
+
 export type PreviewItem = {
   role: string | null;
   source: string;
@@ -276,7 +278,9 @@ export async function joinWaitlist(
     body: JSON.stringify({ email, plan_interest: planInterest, name, source: "lp" }),
   });
   if (!res.ok) await fail(res, "Não foi possível entrar na lista.");
-  return res.json();
+  const r = (await res.json()) as { joined: boolean; already: boolean };
+  if (!r.already) registrarEntrada("lista");
+  return r;
 }
 
 /** Transcreve a fala de uma pergunta (voz → texto). Não guarda o áudio. */
@@ -682,6 +686,7 @@ export async function register(
   if (!res.ok) await fail(res, "Não foi possível criar a conta.");
   const data = (await res.json()) as TokenResponse;
   setToken(data.token);
+  registrarEntrada("cadastro");
   return data;
 }
 
