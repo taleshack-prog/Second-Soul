@@ -5,6 +5,7 @@ import "./globals.css";
 import { SITE_URL } from "@/lib/seo";
 import PwaRegister from "@/components/PwaRegister";
 import InstallPrompt from "@/components/InstallPrompt";
+import CapturaOrigem from "@/components/CapturaOrigem";
 
 const display = Fraunces({
   subsets: ["latin"],
@@ -96,6 +97,7 @@ export default function RootLayout({
           type="application/ld+json"
           dangerouslySetInnerHTML={{ __html: JSON.stringify(SITE_JSONLD) }}
         />
+        <CapturaOrigem />
         {children}
         <PwaRegister />
         <InstallPrompt />

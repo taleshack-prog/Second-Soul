@@ -10,6 +10,7 @@ import {
   clearToken,
   type MyArchive,
 } from "@/lib/api";
+import { registrarEntrada } from "@/lib/origem";
 
 const PAPEL: Record<string, string> = {
   owner: "Você é o dono",
@@ -50,6 +51,11 @@ export default function MeusAcervosPage() {
       typeof window !== "undefined" &&
       new URLSearchParams(window.location.search).get("assinatura") === "ok";
     setJustPaid(paid);
+    // uma compra por aba: recarregar a página de retorno não conta de novo
+    if (paid && !sessionStorage.getItem("htf_compra")) {
+      sessionStorage.setItem("htf_compra", "1");
+      registrarEntrada("compra");
+    }
 
     me().then((acc) => {
       if (!acc) {
