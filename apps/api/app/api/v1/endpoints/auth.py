@@ -10,6 +10,8 @@ seguintes (papéis, convites, liberação) usam a dependência current_account.
 
 from __future__ import annotations
 
+from datetime import datetime, timezone
+
 from fastapi import APIRouter, Depends, Header, HTTPException
 from pydantic import BaseModel, EmailStr, Field
 from sqlalchemy import select
@@ -28,6 +30,38 @@ def is_admin(acc: Account) -> bool:
     """Conta administradora? (definida em ADMIN_EMAILS)."""
     admins = {e.strip().lower() for e in settings.ADMIN_EMAILS.split(",") if e.strip()}
     return bool(admins) and acc.email in admins
+
+
+def _comp_until(email: str) -> datetime | None:
+    """Data limite da cortesia deste e-mail (COMP_ACCESS), ou None.
+
+    COMP_ACCESS = "email:AAAA-MM-DD, outro@x.com:AAAA-MM-DD". Entrada inválida
+    é ignorada (nunca derruba o login por um erro de digitação na config).
+    """
+    alvo = (email or "").strip().lower()
+    for entry in settings.COMP_ACCESS.split(","):
+        entry = entry.strip()
+        if not entry or ":" not in entry:
+            continue
+        e, _, d = entry.partition(":")
+        if e.strip().lower() != alvo:
+            continue
+        try:
+            return datetime.strptime(d.strip(), "%Y-%m-%d").replace(tzinfo=timezone.utc)
+        except ValueError:
+            return None
+    return None
+
+
+def is_comped(acc: Account) -> bool:
+    """Acesso de cortesia vigente (dentro do prazo em COMP_ACCESS)?"""
+    until = _comp_until(acc.email)
+    return until is not None and datetime.now(timezone.utc) <= until
+
+
+def has_access(acc: Account) -> bool:
+    """Pode usar os recursos pagos? Admin, plano ativo, ou cortesia vigente."""
+    return is_admin(acc) or acc.plan_status == "active" or is_comped(acc)
 
 
 class RegisterIn(BaseModel):
@@ -170,9 +204,14 @@ class MeOut(BaseModel):
 
 @router.get("/me", response_model=MeOut)
 async def me(acc: Account = Depends(current_account)):
+    # cortesia vigente abre o funil como se fosse plano ativo (o front e os
+    # endpoints pagos olham plan_status == "active"). Não mexe no banco.
+    comp = is_comped(acc) and acc.plan_status != "active"
     return MeOut(account_id=acc.id, email=acc.email, name=acc.name,
-                 is_admin=is_admin(acc), plan=acc.plan or "",
-                 plan_status=acc.plan_status or "")
+                 is_admin=is_admin(acc),
+                 plan=acc.plan or ("cortesia" if comp else ""),
+                 plan_status="active" if (comp or acc.plan_status == "active")
+                             else (acc.plan_status or ""))
 
 
 class ArchiveOut(BaseModel):

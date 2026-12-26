@@ -29,6 +29,11 @@ class Settings(BaseSettings):
     # e-mails com poder de admin (painel de vínculos e liberação pós-morte),
     # separados por vírgula. Vazio por padrão: defina ADMIN_EMAILS no ambiente.
     ADMIN_EMAILS: str = ""
+    # cortesias: acesso liberado sem pagar, até uma data, por e-mail. Formato:
+    # "email:AAAA-MM-DD, outro@x.com:AAAA-MM-DD". Lido em auth.has_access —
+    # a pessoa se cadastra normalmente e entra como se tivesse plano ativo até
+    # a data. Vazio por padrão.
+    COMP_ACCESS: str = ""
 
     # AWS
     AWS_REGION: str = "us-east-1"

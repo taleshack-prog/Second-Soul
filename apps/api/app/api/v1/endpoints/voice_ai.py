@@ -19,7 +19,7 @@ from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile
 from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, Field
 
-from app.api.v1.endpoints.auth import archive_owner, current_account, is_admin
+from app.api.v1.endpoints.auth import archive_owner, current_account, has_access
 from app.core import sessions
 from app.core import voice as voicesvc
 from app.models.account import Account
@@ -57,7 +57,7 @@ async def clone(
     _link=Depends(archive_owner),
 ):
     """O dono grava a própria voz; criamos a voz clonada no provedor."""
-    if not is_admin(acc) and acc.plan_status != "active":
+    if not has_access(acc):
         raise HTTPException(402, "A voz do gêmeo faz parte dos planos pagos.")
     if not consent:
         raise HTTPException(422, "É preciso consentir com a clonagem da sua voz.")
