@@ -36,12 +36,33 @@ class TwinIndex:
 
     # ---------- construção ----------
 
+    @staticmethod
+    def _row_weight(r: dict[str, Any]) -> float:
+        """Peso de recuperação por item.
+
+        Calculado por FONTE (não pelo weight gravado), para que o rebalanceamento
+        valha também em índices antigos assim que recarregam — sem reindexar.
+
+          - transcricao (áudio/vídeo): 1.25. É a voz falada, natural, da pessoa —
+            é o que o gêmeo deve pesar mais, senão sai artificial.
+          - profile (ficha: filosofia, ideologia, etc.): 1.0, sem boost. O que a
+            pessoa DECLAROU já entra sempre pela credencial/tom injetados e por um
+            assento garantido na consulta; dar boost de recuperação em cima disso
+            fazia a ficha dominar e deixava a resposta polida/filosófica demais.
+          - demais memórias (texto/chat): 1.0.
+        """
+        src = r.get("source")
+        if src == "transcricao":
+            return 1.25
+        if src == "profile":
+            return 1.0
+        return float(r.get("weight", 1.0))
+
     def build(self, rows: list[dict[str, Any]],
               profile: dict[str, str] | None = None) -> "TwinIndex":
         self.meta = rows
         self.profile = profile or {}
-        # peso por item: perfil vem com weight>1; chats assumem 1.0
-        self.weights = np.array([float(r.get("weight", 1.0)) for r in rows])
+        self.weights = np.array([self._row_weight(r) for r in rows])
         texts = [r["content"] for r in rows]
         if self.backend == "sbert":
             self._emb = self._encode(texts)
@@ -72,14 +93,16 @@ class TwinIndex:
         order = list(np.argsort(-boosted))
 
         # assento garantido para o que a pessoa DECLAROU: sem isso, cronicas
-        # longas vencem sempre a disputa com campos curtos de perfil.
+        # longas vencem sempre a disputa com campos curtos de perfil. UM assento
+        # basta para a ficha estar presente — dois faziam a filosofia/ideologia
+        # ocupar espaco demais e a resposta soar artificial.
         is_profile = [m.get("source") == "profile" for m in self.meta]
         chosen = []
         if any(is_profile):
             for i in order:
-                if is_profile[i] and len(chosen) < 2:
+                if is_profile[i] and len(chosen) < 1:
                     chosen.append(i)
-                if len(chosen) >= 2:
+                if len(chosen) >= 1:
                     break
         for i in order:
             if len(chosen) >= k:
@@ -128,7 +151,7 @@ class TwinIndex:
         idx = cls(backend=blob["backend"])
         idx.meta = blob["rows"]
         idx.profile = blob.get("profile", {})
-        idx.weights = np.array([float(r.get("weight", 1.0)) for r in idx.meta])
+        idx.weights = np.array([cls._row_weight(r) for r in idx.meta])
         if idx.backend == "sbert":
             idx._emb = np.load(d / "emb.npy")
         else:

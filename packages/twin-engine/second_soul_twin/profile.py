@@ -6,9 +6,10 @@ livre. Três tipos:
   - style      : calibra o tom/registro do gêmeo.
   - topical    : entra na recuperação com peso maior que os chats.
 
-Verdade declarada > verdade inferida: o gêmeo pesa o perfil acima dos chats.
-Mas os dois juntos é que fazem o gêmeo soar humano — perfil dá intenção e
-credencial; chats dão a textura e a verdade involuntária.
+A ficha dá INTENÇÃO e CREDENCIAL (sempre injetadas) e fica garantida na consulta,
+mas o TOM e a textura vêm das memórias reais — sobretudo das faladas (áudio/vídeo),
+que são o que mais pesa na recuperação. Sem isso o gêmeo gruda na ficha e soa
+artificial: polido, filosófico, distante de como a pessoa fala de verdade.
 """
 
 from __future__ import annotations
@@ -18,8 +19,12 @@ import re
 from pathlib import Path
 from typing import Any
 
-# peso de recuperação dos itens de perfil (chats = 1.0)
-PROFILE_WEIGHT = 1.6
+# peso de recuperação dos itens de perfil. 1.0 = sem boost: a ficha (filosofia,
+# ideologia, etc.) já está sempre presente pela credencial/tom injetados e por um
+# assento garantido na consulta. Dar boost em cima disso fazia a ficha dominar os
+# trechos recuperados e a resposta sair polida/filosófica demais. O peso agora vai
+# para a VOZ FALADA (transcrições de áudio/vídeo), em TwinIndex._row_weight.
+PROFILE_WEIGHT = 1.0
 
 FIELDS: list[dict[str, str]] = [
     {"key": "profissao", "label": "Profissão e formação", "kind": "credential",
