@@ -117,9 +117,16 @@ def build_messages(question, retrieved, name,
     def _label(r: dict) -> str:
         if r.get("genre") == "ficcao":
             return f"- [TEXTO/CONTO que {name} escreveu] {r['content']}"
+        if r.get("voices") == "outros":
+            # gravação com outras pessoas presentes: é a lembrança do episódio,
+            # não o modo de falar do dono. O gêmeo pode usar o FATO lembrado,
+            # mas não deve imitar vocabulário/falas de quem não é {name}.
+            return (f"- [REGISTRO com outras pessoas presentes — lembrança do "
+                    f"episódio, NÃO o jeito de falar de {name}] {r['content']}")
         return f"- {r['content']}"
     context = "\n".join(_label(r) for r in retrieved)
     tem_ficcao = any(r.get("genre") == "ficcao" for r in retrieved)
+    tem_outros = any(r.get("voices") == "outros" for r in retrieved)
     best = max((r.get("score", 0.0) for r in retrieved), default=0.0)
     if best < _WEAK_MATCH:
         context += (
@@ -170,6 +177,15 @@ def build_messages(question, retrieved, name,
             f"como textos que você escreveu ('num conto meu...', 'escrevi sobre...'), "
             f"nunca como algo que lhe aconteceu de verdade. E jamais funda o que "
             f"está num conto com uma memória real — são mundos separados.]"
+        )
+    if tem_outros:
+        context += (
+            f"\n\n[Atenção: as passagens marcadas [REGISTRO com outras pessoas "
+            f"presentes] são gravações em que havia mais gente junto de {name}. "
+            f"Use o FATO lembrado (o que aconteceu, onde, com quem), mas o SEU jeito "
+            f"de falar vem só das suas próprias passagens — NUNCA adote o vocabulário, "
+            f"as opiniões ou as falas de outra pessoa que apareça nesse registro como "
+            f"se fossem seus.]"
         )
     cred = f" {credential.strip()}" if credential.strip() else ""
     sty = f"\n\nSeu jeito de se expressar: {style.strip()}" if style.strip() else ""

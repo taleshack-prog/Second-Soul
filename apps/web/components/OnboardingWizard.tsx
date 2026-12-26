@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import VoiceCapture from "@/components/VoiceCapture";
+import MemoryRecorder from "@/components/MemoryRecorder";
 import {
   fetchStages,
   startImport,
@@ -979,7 +980,7 @@ function StepMemories({
   onDone: () => void;
   onAlbum: () => void;
 }) {
-  const [mode, setMode] = useState<"escrever" | "arquivo">("escrever");
+  const [mode, setMode] = useState<"escrever" | "arquivo" | "gravar">("escrever");
   const [title, setTitle] = useState("");
   const [content, setContent] = useState("");
   const [genre, setGenre] = useState<Genre>("vivido");
@@ -1054,20 +1055,34 @@ function StepMemories({
         </button>
       </div>
 
-      <div className="mt-7 flex gap-2">
-        {(["escrever", "arquivo"] as const).map((m) => (
+      <div className="mt-7 flex flex-wrap gap-2">
+        {(["escrever", "gravar", "arquivo"] as const).map((m) => (
           <button key={m} onClick={() => setMode(m)}
             className={`rounded-full border px-4 py-2 text-sm transition-colors ${
               mode === m
                 ? "border-soul bg-soul/15 text-soul"
                 : "border-line bg-surface text-muted hover:text-ink"
             }`}>
-            {m === "escrever" ? "Escrever agora" : "Enviar arquivo"}
+            {m === "escrever"
+              ? "Escrever agora"
+              : m === "gravar"
+                ? "Gravar agora"
+                : "Enviar arquivo"}
           </button>
         ))}
       </div>
 
-      <div className="mt-5 space-y-4">
+      {mode === "gravar" && (
+        <div className="mt-6 rounded-2xl border border-line bg-surface p-5">
+          <MemoryRecorder
+            jobId={jobId}
+            personName={personName}
+            onSaved={() => fetchPieces(jobId).then(setPieces).catch(() => {})}
+          />
+        </div>
+      )}
+
+      <div className={`mt-5 space-y-4${mode === "gravar" ? " hidden" : ""}`}>
         <input value={title} onChange={(e) => setTitle(e.target.value)}
           placeholder="Um título — ex.: O bonsai do meu pai"
           className="w-full rounded-xl border border-line bg-surface px-4 py-3 text-ink placeholder:text-muted/60 focus:border-soul focus:outline-none" />
@@ -1146,11 +1161,13 @@ function StepMemories({
       )}
 
       <div className="mt-7 flex items-center gap-4">
-        <button onClick={save}
-          disabled={busy || (mode === "escrever" ? content.trim().length < 10 : !file)}
-          className="rounded-full bg-soul px-6 py-3 font-medium text-[#241703] transition-transform hover:-translate-y-0.5 disabled:opacity-40">
-          {busy ? "Guardando…" : "Guardar no acervo"}
-        </button>
+        {mode !== "gravar" && (
+          <button onClick={save}
+            disabled={busy || (mode === "escrever" ? content.trim().length < 10 : !file)}
+            className="rounded-full bg-soul px-6 py-3 font-medium text-[#241703] transition-transform hover:-translate-y-0.5 disabled:opacity-40">
+            {busy ? "Guardando…" : "Guardar no acervo"}
+          </button>
+        )}
         <button onClick={onDone} className="text-sm text-muted hover:text-ink">
           Conversar com a essência
         </button>

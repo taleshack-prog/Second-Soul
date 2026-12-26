@@ -430,18 +430,28 @@ export async function addTextMemory(
   return res.json();
 }
 
+/** voices: "solo" (só o dono fala -> molda a persona) ou "outros" (tem mais
+ * gente na gravação -> entra como lembrança do episódio, não como o jeito de
+ * falar do dono). media: dica do gravador ("audio" | "video"), já que o webm
+ * não distingue os dois. */
+export type Voices = "solo" | "outros";
+
 export async function addFileMemory(
   jobId: string,
   file: File,
   title: string,
   narration: string,
-  genre: Genre = "vivido"
+  genre: Genre = "vivido",
+  voices: Voices = "solo",
+  media: "" | "audio" | "video" = ""
 ): Promise<{ kind: string; title: string; transcript?: string }> {
   const form = new FormData();
   form.append("file", file);
   form.append("title", title);
   form.append("narration", narration);
   form.append("genre", genre);
+  form.append("voices", voices);
+  form.append("media", media);
   const res = await fetch(`${API}/api/v1/memories/${jobId}/upload`, {
     method: "POST",
     headers: authHeaders(),

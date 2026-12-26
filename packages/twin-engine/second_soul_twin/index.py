@@ -97,6 +97,10 @@ class TwinIndex:
              # genre: "vivido" (aconteceu) vs "ficcao" (texto/conto escrito).
              # viaja até o prompt para o gêmeo não tratar obra como vida.
              "genre": self.meta[i].get("genre", "vivido"),
+             # voices: "solo" (só o dono fala -> molda a persona) vs "outros"
+             # (tem mais gente na gravação -> é lembrança do episódio, NÃO o
+             # jeito de falar do dono). Viaja até o prompt pela mesma razão.
+             "voices": self.meta[i].get("voices", "solo"),
              "timestamp": self.meta[i].get("timestamp")}
             for i in top
         ]

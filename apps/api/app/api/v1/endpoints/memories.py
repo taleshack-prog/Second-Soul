@@ -55,13 +55,26 @@ def _norm_genre(g: str) -> str:
     return g if g in _GENRES else "vivido"
 
 
+# vozes na gravação: "solo" (só o dono) vs "outros" (tem mais gente junto)
+_VOICES = {"solo", "outros"}
+
+
+def _norm_voices(v: str) -> str:
+    return v if v in _VOICES else "solo"
+
+
 def _append_essence(job_id: str, content: str, source: str, title: str,
-                    piece_id: str = "", genre: str = "vivido") -> None:
+                    piece_id: str = "", genre: str = "vivido",
+                    voices: str = "solo") -> None:
     """Acrescenta à essência — é o que o gêmeo passa a conhecer.
 
     piece_id liga esta linha à peça correspondente no acervo, para permitir
     editar e excluir depois (linhas antigas não têm e são casadas por heurística).
     genre marca se é memória vivida ou texto/conto escrito.
+    voices marca se só o dono fala ("solo" -> molda a persona) ou se há outras
+    pessoas na gravação ("outros" -> é só a lembrança do episódio; o gêmeo não
+    adota o jeito de falar de terceiros). Decisão do operador: a persona vem só
+    do dono; o resto entra como memória, não como voz.
     """
     d = _dir(job_id)
     row = {
@@ -71,6 +84,7 @@ def _append_essence(job_id: str, content: str, source: str, title: str,
         "file_name": title,
         "piece_id": piece_id,
         "genre": _norm_genre(genre),
+        "voices": _norm_voices(voices),
         "added_at": time.time(),
     }
     with open(d / "essencia.jsonl", "a", encoding="utf-8") as fh:
@@ -176,12 +190,15 @@ async def add_file(
     narration: str = Form(""),
     title: str = Form(""),
     genre: str = Form("vivido"),
+    voices: str = Form("solo"),
+    media: str = Form(""),  # dica do gravador: "audio" | "video" (webm não diz)
 ):
     d = _dir(job_id)
     name = file.filename or "arquivo"
     ext = Path(name).suffix.lower()
     display = title.strip() or Path(name).stem
     genre = _norm_genre(genre)
+    voices = _norm_voices(voices)
 
     data = await file.read(60 * 1024 * 1024 + 1)
     if len(data) > 60 * 1024 * 1024:
@@ -203,33 +220,55 @@ async def add_file(
         return {"saved": True, "kind": "texto", "title": display,
                 "words": len(text.split())}
 
-    # --- áudio e vídeo: transcrição ---
+    # --- áudio e vídeo: transcrição (e a mídia fica guardada, reproduzível) ---
     if ext in _AUDIO_EXT or ext in _VIDEO_EXT:
+        is_video = media == "video" or ext in _VIDEO_EXT
         mb = len(data) / (1024 * 1024)
         if mb > _WHISPER_MAX_MB:
             raise HTTPException(
                 413,
                 f"Esse arquivo tem {mb:.0f} MB e o limite para transcrição é "
-                f"{_WHISPER_MAX_MB} MB. Grave em trechos menores ou envie só o áudio.",
+                f"{_WHISPER_MAX_MB} MB. Grave um trecho mais curto"
+                + (" (vídeo pesa rápido — prefira trechos de até ~1 min)."
+                   if is_video else " ou envie só o áudio."),
             )
         if not settings.GROQ_API_KEY:
             raise HTTPException(503, "Transcrição indisponível no momento.")
 
-        text = await _transcribe(data, name)
-        if not text.strip():
-            raise HTTPException(422, "Não conseguimos ouvir fala nesse arquivo.")
+        text = (await _transcribe(data, name)).strip()
+        narr = narration.strip()
+        if not text and not narr:
+            raise HTTPException(
+                422,
+                "Não conseguimos ouvir fala nesse "
+                + ("vídeo" if is_video else "áudio")
+                + ". Grave de novo falando mais perto do microfone, ou escreva "
+                  "ao lado o que foi dito.",
+            )
 
+        # guarda a mídia como peça do acervo — o gravado não se perde e pode
+        # ser reproduzido depois (serve pelo mesmo endpoint das imagens).
         piece_id = uuid.uuid4().hex[:10]
-        _append_essence(job_id, text.strip(), "transcricao", display, piece_id, genre)
+        pecas = d / "pecas"
+        pecas.mkdir(exist_ok=True)
+        stored = pecas / f"{piece_id}{ext or '.webm'}"
+        stored.write_bytes(data)
+
+        # o que o gêmeo aprende: a fala transcrita. Se não houve fala (só vídeo
+        # mudo + legenda), aprende a legenda que o dono escreveu.
+        essence_text = text or narr
+        _append_essence(job_id, essence_text, "transcricao", display,
+                        piece_id, genre, voices)
         _register_piece(job_id, {
             "id": piece_id,
-            "kind": "audio" if ext in _AUDIO_EXT else "video",
-            "title": display, "genre": genre, "narration": text.strip()[:400],
+            "kind": "video" if is_video else "audio",
+            "title": display, "genre": genre, "voices": voices,
+            "narration": essence_text[:400], "file": stored.name,
             "added_at": time.time(),
         })
         _reindex(background, job_id)
         return {"saved": True, "kind": "transcricao", "title": display,
-                "transcript": text.strip()[:600], "words": len(text.split())}
+                "transcript": text[:600], "words": len(essence_text.split())}
 
     # --- imagem: peça de museu; a voz é a narração da pessoa ---
     if ext in _IMAGE_EXT:
