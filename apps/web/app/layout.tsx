@@ -50,6 +50,8 @@ export const metadata: Metadata = {
     statusBarStyle: "black-translucent",
     title: "Second Soul",
   },
+  // Verificação do Bing Webmaster Tools (27/12/2026). Não remover: sem ela o Bing perde a posse do site.
+  verification: { other: { "msvalidate.01": "86D70FC349D542381209C185676495B0" } },
 };
 
 export const viewport: Viewport = {
